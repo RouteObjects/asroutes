@@ -7,9 +7,9 @@
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FRouteObjects%2Fasroutes%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/RouteObjects/asroutes)
 
 `asroutes` is a Swift command-line tool that lists IPv4 or IPv6 prefixes
-registered in IRR route objects for a given origin Autonomous System. In this
-development checkout, the CLI uses the standalone `swift-irrd-client` package
-to query IRRd over SwiftNIO TCP.
+registered in IRR route objects for a given origin Autonomous System. It uses
+the standalone [`swift-irrd-client`](https://github.com/RouteObjects/swift-irrd-client)
+library to query IRRd over SwiftNIO TCP.
 
 The result is an IRR-derived view of registered routing intent. It is not a
 snapshot of routes currently visible in the global BGP table.
@@ -21,11 +21,9 @@ snapshot of routes currently visible in the global BGP table.
   executable
 - TCP access to an IRRd raw-Whois service (normally port 43)
 
-This development checkout uses `swift-irrd-client` 0.1.0, `swift-cidr` 0.11.0,
-SwiftNIO 2.104.0, and Swift Argument Parser 1.7.0. `Package.resolved` records
-the exact revisions.
-The [published 0.2.0 release](Documentation/ReleaseNotes/0.2.0.md) used
-`swift-cidr` 0.8.1.
+The [0.3.0 release notes](Documentation/ReleaseNotes/0.3.0.md) describe the
+library migration from 0.2.0. [Package.resolved](Package.resolved) records
+the exact dependency versions used by this checkout.
 
 ## Install with Homebrew
 
@@ -41,20 +39,13 @@ No Swift toolchain is required to install or run the prebuilt executable.
 
 ## Build from source
 
-To build the **published 0.2.0 release**, check out its tag:
+From the `asroutes` checkout, build and test the current revision. To
+reproduce a published version, check out its release tag first. SwiftPM
+fetches dependencies from GitHub; no sibling checkout is needed.
 
 ```sh
-git clone --branch 0.2.0 https://github.com/RouteObjects/asroutes.git
-cd asroutes
 swift build -c release --product asroutes
 .build/release/asroutes --version
-```
-
-On **this unreleased development branch**, SwiftPM fetches the tagged
-`swift-irrd-client` dependency from GitHub. From the `asroutes` checkout:
-
-```sh
-swift build -c release --product asroutes
 ./scripts/test.sh
 ```
 
@@ -183,17 +174,14 @@ partial route snapshot on standard output.
 
 ## Library usage
 
-This development checkout vends the `asroutes` executable, not a library.
-For Swift code, depend directly on [`swift-irrd-client`](https://github.com/RouteObjects/swift-irrd-client/tree/0.1.0)
-and import `IRRdClient`. The library's README shows how to add its SwiftPM
-product and use the typed origin and compact query APIs.
+Starting with 0.3.0, this package provides only the `asroutes` executable.
+To query IRRd from a Swift application, depend on
+[`swift-irrd-client` 0.1.x](https://github.com/RouteObjects/swift-irrd-client/tree/0.1.0#add-irrdclient-to-a-swift-package)
+and import its `IRRdClient` product. That library supports iOS 18 and macOS 15
+as well as Linux.
 
-The [published 0.2.0 library](https://github.com/RouteObjects/asroutes/blob/0.2.0/README.md#library-usage)
-is unchanged at its tag. When migrating from that version, replace the
-`ASRoutesClient` product and import with `IRRdClient` from `swift-irrd-client`,
-and replace `IRRdClientConfiguration` with `IRRdSessionConfiguration`. If you
-already use the pre-extraction `IRRdClient` module, only the package supplying
-the product changes. The CLI command, flags, and output formats are unchanged.
+Coming from 0.2.0? Follow the [SwiftPM and source migration steps](Documentation/ReleaseNotes/0.3.0.md#migrating-a-swift-application-from-020).
+Scripts that invoke the CLI do not need to change.
 
 ## Protocol and data caveats
 
@@ -248,6 +236,8 @@ outside its scope.
   address, network, and CIDR primitives for Swift.
 - [asroutes](https://github.com/RouteObjects/asroutes) — CLI for direct-ASN IPv4 and IPv6
   IRR origin-route lookups.
+- [swift-irrd-client](https://github.com/RouteObjects/swift-irrd-client) — Swift
+  library for typed origin-route lookups and compact IRRd queries.
 - [cidrmerge](https://github.com/RouteObjects/cidrmerge) — Deterministic
   prefix-set consolidation into minimal address-range or CIDR representations.
 - [swift-cidr-admission](https://github.com/RouteObjects/swift-cidr-admission) —
