@@ -25,6 +25,10 @@ line, final LF), not verbatim wire responses. The JSON is a fixture table, not
 a new CLI schema. For an `asroutes --json` comparison, select the requested
 family as `prefixes` for each ASN row.
 
+The origin-client tests compare typed results with `by-origin.json`. The CLI
+tests compare actual output bytes with `ipv4.txt` and `ipv6.txt`. Both use the
+same loopback server and bundled fixture, without querying an external registry.
+
 From the package root, check the dump against the oracles, including line
 endings, without any dependency downloads, credentials, database, or sockets:
 

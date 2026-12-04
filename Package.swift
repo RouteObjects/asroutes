@@ -67,6 +67,19 @@ let package = Package(
             // testable module in both SwiftPM and Xcode.
             path: "Sources/ASRoutesExecutable"
         ),
+        // CHANGE: Share the loopback server and one copy of the lab corpus between the
+        // test suites without making the library tests depend on CLI code.
+        .target(
+            name: "IRRdTestSupport",
+            dependencies: [
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
+            ],
+            path: "Tests",
+            exclude: ["ASRoutesCLITests", "IRRdClientTests", "IRRdOriginRouteClientTests"],
+            sources: ["IRRdTestSupport"],
+            resources: [.copy("Fixtures/AS-LAB")]
+        ),
         .testTarget(
             name: "IRRdClientTests",
             dependencies: [
@@ -78,23 +91,16 @@ let package = Package(
         .testTarget(
             name: "IRRdOriginRouteClientTests",
             dependencies: [
-                "ASRoutesCLI",
                 "IRRdClient",
+                "IRRdTestSupport",
                 .product(name: "CIDR", package: "swift-cidr"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
-            ],
-            // CHANGE: Share the single lab corpus with the offline verifier and bundle
-            // it for XCTest/Swift Testing runners that do not have the source checkout.
-            path: "Tests",
-            exclude: ["ASRoutesCLITests", "IRRdClientTests"],
-            sources: ["IRRdOriginRouteClientTests"],
-            resources: [.copy("Fixtures/AS-LAB")]
+            ]
         ),
         .testTarget(
             name: "ASRoutesCLITests",
             dependencies: [
                 "IRRdClient",
+                "IRRdTestSupport",
                 "ASRoutesCLI",
                 .product(name: "CIDR", package: "swift-cidr"),
             ],

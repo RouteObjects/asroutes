@@ -350,7 +350,8 @@ private enum SyntheticOutputError: Error {
     case failed
 }
 
-private final class DataOutputRecorder: @unchecked Sendable {
+// Shared by CLI tests so a zero-byte write is distinguishable from no write at all.
+final class DataOutputRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var outputs: [Data] = []
 
