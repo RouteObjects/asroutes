@@ -15,7 +15,7 @@ import NIOCore
 import NIOEmbedded
 import Testing
 
-@testable import ASRoutesClient
+@testable import IRRdClient
 
 @Suite("IRRd response deadline")
 struct IRRdResponseDeadlineHandlerTests {
@@ -51,7 +51,7 @@ struct IRRdResponseDeadlineHandlerTests {
         do {
             try await channel.throwIfErrorCaught()
             Issue.record("Expected the response deadline to fire")
-        } catch let error as IRRdOriginRouteClientError {
+        } catch let error as IRRdSessionError {
             #expect(error == .timeout(operation: "response"))
         } catch {
             Issue.record("Expected a typed response timeout, received \(error)")

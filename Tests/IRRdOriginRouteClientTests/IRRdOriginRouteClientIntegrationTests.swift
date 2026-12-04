@@ -11,9 +11,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import CIDR
 import Foundation
+import IRRdClient
 import NIOCore
 import NIOPosix
 import Testing
@@ -22,12 +22,111 @@ import Testing
 
 @Suite("IRRd origin-route client loopback integration")
 struct IRRdOriginRouteClientIntegrationTests {
+    @Test("a second consumer queries AS-set members and distinguishes empty from not found")
+    func publicTransportReturnsMixedRepliesFIFO() async throws {
+        try await withServer(.mixedCompactReplies) { server in
+            let client = server.transport(sources: ["labb", "laba"])
+            let key = try #require(IRRdSetKey("as-lab"))
+            let queries: [IRRdCommand] = [.recursiveMembers(key), .ipv4Origin(64_496), .ipv6Origin(64_497)]
+            let batch = try await client.execute(queries) { ObservedReply(command: $0, response: $1) }
+            let members = "AS64497 AS64496"
+
+            #expect(batch.selectedSources == ["LABB", "LABA"])
+            #expect(batch.values.map(\.command) == queries)
+            #expect(
+                batch.values.map(\.response) == [
+                    .success(payload: members, announcedByteCount: members.utf8.count + 1), .empty, .notFound,
+                ])
+            #expect(await server.connectionClosed.wait(timeout: .seconds(1)))
+            #expect(
+                server.commands.snapshot() == [
+                    "!!", "!n irrresolve", "!s-lc", "!sLABB,LABA", "!iAS-LAB,1", "!gAS64496", "!6AS64497", "!q",
+                ])
+        }
+    }
+
+    @Test("the transport propagates the caller's domain failure and closes the session")
+    func transformErrorRetainsItsType() async throws {
+        try await withServer(.discoveredSourcesAndSingleRoute) { server in
+            let client = server.transport()
+            await #expect(throws: FixtureError.rejectedPayload) {
+                try await client.execute([.ipv4Origin(701)]) { _, _ -> Int in
+                    throw FixtureError.rejectedPayload
+                }
+            }
+            #expect(await server.connectionClosed.wait(timeout: .seconds(1)))
+            #expect(server.commands.snapshot().last == "!gAS701")
+        }
+    }
+
+    @Test("a rejected last response in one window prevents transmission of the next window")
+    func failureDoesNotSubmitNextWindow() async throws {
+        try await withServer(.echoQueries) { server in
+            let commands = (UInt32(1)...257).map(IRRdCommand.ipv4Origin)
+            await #expect(throws: FixtureError.rejectedPayload) {
+                try await server.transport().execute(commands) { command, _ in
+                    if command == .ipv4Origin(256) { throw FixtureError.rejectedPayload }
+                    return command
+                }
+            }
+            #expect(await server.connectionClosed.wait(timeout: .seconds(1)))
+            #expect(server.commands.snapshot().last == "!gAS256")
+            #expect(!server.commands.snapshot().contains("!gAS257"))
+        }
+    }
+
+    @Test("crosses a full pipeline window without losing command association")
+    func advancesToNextWindow() async throws {
+        try await withServer(.echoQueries) { server in
+            let client = server.transport()
+            let asns = Array(UInt32(1)...257)
+            let commands: [IRRdCommand] = asns.map { $0.isMultiple(of: 2) ? .ipv4Origin($0) : .ipv6Origin($0) }
+            let batch = try await client.execute(commands) { command, response in
+                ObservedReply(command: command, response: response)
+            }
+            // CHANGE: Each payload echoes the actual wire command to detect cross-window FIFO errors.
+            let wire = asns.map { ($0.isMultiple(of: 2) ? "!gAS" : "!6AS") + String($0) }
+            #expect(batch.selectedSources == ["DEFAULT", "ALT"])
+            #expect(batch.values.map(\.command) == commands)
+            #expect(
+                batch.values.map(\.response)
+                    == wire.map { .success(payload: $0, announcedByteCount: $0.utf8.count + 1) })
+            #expect(await server.connectionClosed.wait(timeout: .seconds(1)))
+            #expect(server.commands.snapshot() == ["!!", "!n irrresolve", "!s-lc", "!sDEFAULT,ALT"] + wire + ["!q"])
+        }
+    }
+
+    @Test("AS-LAB origin queries preserve shared prefixes and match the independent raw and attributed oracles")
+    func labOriginsMatchFrozenExpectedResults() async throws {
+        // CHANGE: Read the checked-in hand-written oracles independently of the scripted wire replies.
+        let expected = try #require(Bundle.module.url(forResource: "AS-LAB", withExtension: nil))
+            .appendingPathComponent("expected", isDirectory: true)
+        let rows = try JSONDecoder().decode(
+            [FixtureOrigin].self, from: Data(contentsOf: expected.appendingPathComponent("by-origin.json")))
+        let asns = rows.map { AutonomousSystemNumber($0.asn) }
+        try await withServer(.labOrigins) { server in
+            let client = IRRdOriginRouteClient(
+                configuration: IRRdSessionConfiguration(
+                    host: "127.0.0.1", port: server.port, sources: ["LABA"], queryTimeout: .seconds(2)))
+            let v4 = try await client.ipv4Routes(for: asns)
+            let v6 = try await client.ipv6Routes(for: asns)
+            #expect(v4.map(\.asn) == asns)
+            #expect(v6.map(\.asn) == asns)
+            #expect(v4.map { $0.prefixes.map(\.description) } == rows.map(\.ipv4))
+            #expect(v6.map { $0.prefixes.map(\.description) } == rows.map(\.ipv6))
+            let raw4 = try RouteOutputRenderer.render(v4, format: .raw)
+            let raw6 = try RouteOutputRenderer.render(v6, format: .raw)
+            #expect(try raw4 == Data(contentsOf: expected.appendingPathComponent("ipv4.txt")))
+            #expect(try raw6 == Data(contentsOf: expected.appendingPathComponent("ipv6.txt")))
+        }
+    }
+
     @Test("pipelines direct-AS queries and associates framed responses FIFO")
     func pipelinesQueriesAndAssociatesResponsesFIFO() async throws {
         let server = try await FakeIRRdServer.start(behavior: .explicitSourcesAndThreeRoutes)
 
         do {
-            let configuration = IRRdClientConfiguration(
+            let configuration = IRRdSessionConfiguration(
                 host: "127.0.0.1",
                 port: server.port,
                 sources: ["TEST", "ALT"],
@@ -86,7 +185,7 @@ struct IRRdOriginRouteClientIntegrationTests {
         let server = try await FakeIRRdServer.start(behavior: .explicitSourcesAndThreeIPv6Routes)
 
         do {
-            let configuration = IRRdClientConfiguration(
+            let configuration = IRRdSessionConfiguration(
                 host: "127.0.0.1",
                 port: server.port,
                 sources: ["TEST", "ALT"],
@@ -146,7 +245,7 @@ struct IRRdOriginRouteClientIntegrationTests {
 
         do {
             let client = IRRdOriginRouteClient(
-                configuration: IRRdClientConfiguration(
+                configuration: IRRdSessionConfiguration(
                     host: "127.0.0.1",
                     port: server.port,
                     sources: nil,
@@ -190,7 +289,7 @@ struct IRRdOriginRouteClientIntegrationTests {
 
         do {
             let client = IRRdOriginRouteClient(
-                configuration: IRRdClientConfiguration(
+                configuration: IRRdSessionConfiguration(
                     host: "127.0.0.1",
                     port: server.port,
                     connectTimeout: .seconds(2),
@@ -234,7 +333,7 @@ struct IRRdOriginRouteClientIntegrationTests {
         let accumulatedBytes = sourcePayload.utf8.count + 1 + routeOnlyBytes
 
         do {
-            let configuration = IRRdClientConfiguration(
+            let configuration = IRRdSessionConfiguration(
                 host: "127.0.0.1",
                 port: server.port,
                 connectTimeout: .seconds(2),
@@ -297,7 +396,7 @@ struct IRRdOriginRouteClientIntegrationTests {
 
         do {
             let client = IRRdOriginRouteClient(
-                configuration: IRRdClientConfiguration(
+                configuration: IRRdSessionConfiguration(
                     host: "127.0.0.1",
                     port: server.port,
                     connectTimeout: .seconds(2),
@@ -339,7 +438,7 @@ struct IRRdOriginRouteClientIntegrationTests {
 
         do {
             let client = IRRdOriginRouteClient(
-                configuration: IRRdClientConfiguration(
+                configuration: IRRdSessionConfiguration(
                     host: "127.0.0.1",
                     port: server.port,
                     connectTimeout: .seconds(2),
@@ -385,7 +484,7 @@ struct IRRdOriginRouteClientIntegrationTests {
         let output = RecordedOutput()
 
         do {
-            let configuration = IRRdClientConfiguration(
+            let configuration = IRRdSessionConfiguration(
                 host: "127.0.0.1",
                 port: server.port,
                 connectTimeout: .seconds(2),
@@ -444,6 +543,13 @@ private struct FakeIRRdServer {
     let commands: RecordedCommands
     let routeReceived: EventSignal
     let connectionClosed: EventSignal
+
+    func transport(sources: [String]? = nil) -> IRRdSessionClient {
+        IRRdSessionClient(
+            configuration: IRRdSessionConfiguration(
+                host: "127.0.0.1", port: port, sources: sources, connectTimeout: .seconds(2), queryTimeout: .seconds(2)
+            ), clientID: "irrresolve")
+    }
 
     static func start(behavior: FakeIRRdServerBehavior) async throws -> FakeIRRdServer {
         let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
@@ -507,7 +613,37 @@ private enum FakeIRRdServerError: Error {
     case missingBoundPort
 }
 
+private struct ObservedReply: Sendable {
+    let command: IRRdCommand
+    let response: IRRdResponse
+}
+
+private enum FixtureError: Error {
+    case rejectedPayload
+}
+
+private struct FixtureOrigin: Decodable {
+    let asn: UInt32
+    let ipv4: [String]
+    let ipv6: [String]
+}
+
+private func withServer(_ behavior: FakeIRRdServerBehavior, _ body: (FakeIRRdServer) async throws -> Void) async throws
+{
+    let server = try await FakeIRRdServer.start(behavior: behavior)
+    do {
+        try await body(server)
+    } catch {
+        await server.shutdownAfterFailure()
+        throw error
+    }
+    try await server.shutdown()
+}
+
 private enum FakeIRRdServerBehavior: Sendable {
+    case mixedCompactReplies
+    case echoQueries
+    case labOrigins
     case explicitSourcesAndThreeRoutes
     case explicitSourcesAndThreeIPv6Routes
     case discoveredSourcesAndSingleRoute
@@ -651,16 +787,15 @@ private final class FakeIRRdServerHandler: ChannelInboundHandler, @unchecked Sen
         case "!!":
             // IRRd's multi-command marker deliberately has no response.
             break
-        case "!n asroutes":
+        case "!n asroutes", "!n irrresolve":
             write("C\n", context: context)
         case "!s-lc":
             write(Self.dataResponse("DEFAULT,ALT"), context: context)
         case let sourceCommand where sourceCommand.hasPrefix("!s"):
             write("C\n", context: context)
-        // Both compact direct-origin commands share framing and FIFO semantics;
-        // accepting either family keeps the loopback harness focused on protocol behavior.
+        // CHANGE: Origin and recursive set queries share the same framing and FIFO session.
         case let routeCommand
-        where routeCommand.hasPrefix("!gAS") || routeCommand.hasPrefix("!6AS"):
+        where routeCommand.hasPrefix("!gAS") || routeCommand.hasPrefix("!6AS") || routeCommand == "!iAS-LAB,1":
             routeReceived.signal()
             receivedRouteCommands.append(routeCommand)
             respondToRouteQueriesIfReady(context: context)
@@ -674,6 +809,21 @@ private final class FakeIRRdServerHandler: ChannelInboundHandler, @unchecked Sen
 
     private func respondToRouteQueriesIfReady(context: ChannelHandlerContext) {
         switch behavior {
+        case .mixedCompactReplies:
+            guard receivedRouteCommands.count == 3 else { return }
+            write(Self.dataResponse("AS64497 AS64496") + "C\nD\n", context: context)
+        case .echoQueries:
+            if let command = receivedRouteCommands.last {
+                write(Self.dataResponse(command), context: context)
+            }
+        case .labOrigins:
+            switch receivedRouteCommands.last {
+            case "!gAS64496": write(Self.dataResponse("192.0.2.128/25 192.0.2.0/25"), context: context)
+            case "!gAS64497": write(Self.dataResponse("192.0.2.0/25"), context: context)
+            case "!6AS64496": write(Self.dataResponse("2001:db8::/48"), context: context)
+            case "!6AS64497": write(Self.dataResponse("2001:db8:1::/48"), context: context)
+            default: write("F unknown fixture query\n", context: context)
+            }
         case .explicitSourcesAndThreeRoutes:
             guard receivedRouteCommands.count == 3 else { return }
 

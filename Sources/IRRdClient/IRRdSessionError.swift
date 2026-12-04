@@ -11,8 +11,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-/// Errors produced while querying or decoding an IRRd origin-route response.
-public enum IRRdOriginRouteClientError: Error, Sendable, Equatable {
+/// Errors produced while querying or decoding an IRRd compact read-only session.
+public enum IRRdSessionError: Error, Sendable, Equatable {
     /// One or more client configuration values are invalid.
     case invalidConfiguration(String)
 
@@ -38,12 +38,9 @@ public enum IRRdOriginRouteClientError: Error, Sendable, Equatable {
 
     /// The IRRd server rejected a command with the supplied message.
     case serverFailure(String)
-
-    /// A route response contained a malformed prefix or a prefix from the wrong address family.
-    case invalidPrefix(String)
 }
 
-extension IRRdOriginRouteClientError: CustomStringConvertible {
+extension IRRdSessionError: CustomStringConvertible {
     /// A human-readable diagnostic suitable for CLI error output.
     public var description: String {
         switch self {
@@ -62,8 +59,6 @@ extension IRRdOriginRouteClientError: CustomStringConvertible {
             return "Invalid IRRd response: \(message)"
         case .serverFailure(let message):
             return "IRRd server rejected the query: \(message)"
-        case .invalidPrefix(let prefix):
-            return "IRRd returned an invalid IP prefix: \(prefix)"
         }
     }
 }

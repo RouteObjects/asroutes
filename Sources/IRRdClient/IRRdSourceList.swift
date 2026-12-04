@@ -17,7 +17,7 @@ enum IRRdSourceList {
     static func normalizeConfigured(_ sources: [String]?) throws -> [String]? {
         guard let sources else { return nil }
         guard !sources.isEmpty else {
-            throw IRRdOriginRouteClientError.invalidConfiguration(
+            throw IRRdSessionError.invalidConfiguration(
                 "an explicit source list must not be empty"
             )
         }
@@ -29,7 +29,7 @@ enum IRRdSourceList {
         for source in sources {
             let trimmed = source.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let token = normalizeToken(trimmed) else {
-                throw IRRdOriginRouteClientError.invalidConfiguration(
+                throw IRRdSessionError.invalidConfiguration(
                     "source names must contain only ASCII letters, digits, and interior hyphens"
                 )
             }
@@ -44,7 +44,7 @@ enum IRRdSourceList {
     static func parseDiscovered(_ payload: String) throws -> [String] {
         let fields = payload.split(separator: ",", omittingEmptySubsequences: false)
         guard !payload.isEmpty, !fields.isEmpty else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "!s-lc returned an empty source list"
             )
         }
@@ -57,7 +57,7 @@ enum IRRdSourceList {
             // A server-supplied source name is interpolated into the next `!s`
             // command, so accept only IRRd's configured source-name grammar.
             guard let token = normalizeToken(String(field)) else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "!s-lc returned a malformed source list"
                 )
             }

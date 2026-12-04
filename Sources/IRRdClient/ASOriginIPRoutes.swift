@@ -19,7 +19,7 @@ public typealias ASOriginIPv4Routes = ASOriginIPRoutes<V4>
 /// The IPv6 specialization of ``ASOriginIPRoutes``.
 public typealias ASOriginIPv6Routes = ASOriginIPRoutes<V6>
 
-/// The IRR route-object prefixes visible for one origin AS and IP address family.
+/// The IRR route-object prefixes visible for one origin AS in a single IP address family.
 ///
 /// `Family` keeps every prefix in a result in the same address family at compile time. The
 /// ``ASOriginIPv4Routes`` and ``ASOriginIPv6Routes`` aliases provide convenient names for the

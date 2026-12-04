@@ -15,7 +15,7 @@ import NIOCore
 import NIOEmbedded
 import Testing
 
-@testable import ASRoutesClient
+@testable import IRRdClient
 
 @Suite("IRRd frame decoder")
 struct IRRdFrameDecoderTests {
@@ -181,7 +181,7 @@ struct IRRdFrameDecoderTests {
         do {
             try Self.write(Array("A\(secondByteCount)\n".utf8)[...], to: channel)
             Issue.record("Expected the session response ceiling to reject the second header")
-        } catch let error as IRRdOriginRouteClientError {
+        } catch let error as IRRdSessionError {
             #expect(
                 error
                     == .sessionResponseTooLarge(
@@ -234,7 +234,7 @@ struct IRRdFrameDecoderTests {
         do {
             _ = try channel.finish()
             Issue.record("Expected a protocolViolation error at EOF")
-        } catch IRRdOriginRouteClientError.protocolViolation(
+        } catch IRRdSessionError.protocolViolation(
             "connection closed with an incomplete IRRd response"
         ) {
             // Expected.
@@ -284,7 +284,7 @@ extension IRRdFrameDecoderTests {
         do {
             try write(frame[...], to: channel)
             Issue.record("Expected a protocolViolation error")
-        } catch IRRdOriginRouteClientError.protocolViolation {
+        } catch IRRdSessionError.protocolViolation {
             // Expected.
         } catch {
             Issue.record("Expected protocolViolation, received \(error)")
@@ -292,7 +292,7 @@ extension IRRdFrameDecoderTests {
     }
 
     fileprivate static func expectError(
-        _ expected: IRRdOriginRouteClientError,
+        _ expected: IRRdSessionError,
         for frame: [UInt8],
         maximumResponseBytes: Int = 32 * 1024 * 1024
     ) throws {
@@ -302,7 +302,7 @@ extension IRRdFrameDecoderTests {
         do {
             try write(frame[...], to: channel)
             Issue.record("Expected \(expected)")
-        } catch let error as IRRdOriginRouteClientError {
+        } catch let error as IRRdSessionError {
             #expect(error == expected)
         } catch {
             Issue.record("Expected \(expected), received \(error)")

@@ -13,8 +13,8 @@
 
 import Foundation
 
-/// Configuration for an IRRd raw-Whois origin-route query session.
-public struct IRRdClientConfiguration: Sendable, Equatable {
+/// Configuration for an IRRd compact raw-Whois query session.
+public struct IRRdSessionConfiguration: Sendable, Equatable {
     /// The IRRd host to query.
     public var host: String
 

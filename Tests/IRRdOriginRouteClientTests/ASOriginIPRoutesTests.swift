@@ -11,8 +11,8 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import CIDR
+import IRRdClient
 import Testing
 
 @Suite("Family-generic AS origin routes")

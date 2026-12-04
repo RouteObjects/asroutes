@@ -6,21 +6,22 @@
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FRouteObjects%2Fasroutes%2Fbadge%3Ftype%3Dswift-versions)](https://swiftpackageindex.com/RouteObjects/asroutes)
 [![](https://img.shields.io/endpoint?url=https%3A%2F%2Fswiftpackageindex.com%2Fapi%2Fpackages%2FRouteObjects%2Fasroutes%2Fbadge%3Ftype%3Dplatforms)](https://swiftpackageindex.com/RouteObjects/asroutes)
 
-`asroutes` is a Swift command-line client and reusable library for looking up
-the IPv4 or IPv6 IRR route objects whose `origin` attribute names a particular
-Autonomous System. It queries an IRRd server over a persistent SwiftNIO TCP
-connection and returns canonical `swift-cidr` network values.
+`asroutes` is a Swift command-line tool that lists IPv4 or IPv6 prefixes
+registered in IRR route objects for a given origin Autonomous System. It calls
+`IRRdClient`, the package's Swift library for querying IRRd. The library offers
+both typed origin-route lookups and access to individual IRRd replies over a
+SwiftNIO TCP connection.
 
 The result is an IRR-derived view of registered routing intent. It is not a
 snapshot of routes currently visible in the global BGP table.
 
 ## Requirements
 
-- Swift 6.2 or newer when building from source or using the `ASRoutesClient`
+- Swift 6.2 or newer when building from source or using the `IRRdClient`
   library through SwiftPM
 - macOS 15 or newer, or Ubuntu 22.04 or newer, to run the command-line
   executable
-- iOS 18 or newer when using the `ASRoutesClient` library in an application
+- iOS 18 or newer when using the `IRRdClient` library in an application
 - TCP access to an IRRd raw-Whois service (normally port 43)
 
 asroutes 0.2.0 uses `swift-cidr` 0.8.1, SwiftNIO 2.104.0, and
@@ -182,15 +183,14 @@ partial route snapshot on standard output.
 
 ## Library usage
 
-For asroutes 0.2.0, add the package and `ASRoutesClient` library product to
-another Swift package:
+The development checkout exposes one library product, `IRRdClient`, from
+the `asroutes` package. Depending on this product does not require the
+executable or its argument parser. To try the unreleased API with a local
+checkout named `asroutes` beside your own package, add:
 
 ```swift
 dependencies: [
-    .package(
-        url: "https://github.com/RouteObjects/asroutes.git",
-        .upToNextMinor(from: "0.2.0")
-    ),
+    .package(path: "../asroutes"),
     .package(
         url: "https://github.com/RouteObjects/swift-cidr.git",
         .upToNextMinor(from: "0.8.1")
@@ -200,24 +200,30 @@ targets: [
     .target(
         name: "MyTarget",
         dependencies: [
-            .product(name: "ASRoutesClient", package: "asroutes"),
+            .product(name: "IRRdClient", package: "asroutes"),
             .product(name: "CIDR", package: "swift-cidr"),
         ]
-    ),
+    ),p
 ]
 ```
 
-Applications that use the result model also use `swift-cidr` types directly,
-so declare the `swift-cidr` package and its `CIDR` product explicitly as shown
-instead of relying on a transitive dependency.
+The typed origin example below imports `CIDR`, so the manifest declares it
+directly. A consumer that only uses compact replies and does not import
+`CIDR` needs only the `IRRdClient` product.
 
-The `ASRoutesClient` product exposes the client independently of the executable:
+**Migrating from 0.2.0:** The [published 0.2.0 API](https://github.com/RouteObjects/asroutes/blob/0.2.0/README.md#library-usage)
+uses the `ASRoutesClient` product and module. On this branch, change the
+product and import to `IRRdClient`, and use `IRRdSessionConfiguration`
+instead of `IRRdClientConfiguration`. The typed lookup methods, result types,
+and CLI command keep their names.
+
+### Typed origin-route lookups
 
 ```swift
-import ASRoutesClient
 import CIDR
+import IRRdClient
 
-let configuration = IRRdClientConfiguration(
+let configuration = IRRdSessionConfiguration(
     host: "rr.ntt.net",
     port: 43,
     sources: ["RADB", "RIPE"]
@@ -286,10 +292,34 @@ models, collections, and command-line parser. The command locally removes an
 optional uppercase `AS` prefix before parsing with `swift-cidr`, then requires
 the remaining decimal text to use its canonical spelling.
 
-`IRRdClientConfiguration` also controls connection and per-response timeouts,
+`IRRdSessionConfiguration` also controls connection and per-response timeouts,
 the maximum accepted individual response size, and the maximum cumulative
 response size retained by one session. A timeout is reset only by a complete
 decoded response; a stream of incomplete frame bytes cannot extend it.
+
+### Compact IRRd queries
+
+Use `IRRdSessionClient` from the same module when you need compact IRRd replies
+rather than typed origin prefixes. For example, to request the members of a
+named set:
+
+```swift
+import IRRdClient
+
+func members(of key: IRRdSetKey, at endpoint: IRRdSessionConfiguration) async throws -> IRRdResponse {
+    let client = IRRdSessionClient(configuration: endpoint, clientID: "example")
+    let batch = try await client.execute([.recursiveMembers(key)]) { _, response in response }
+    // One input command gives one framed response, even when it contains no members.
+    return batch.values[0]
+}
+```
+
+`IRRdSetKey` validates a wire operand, not the full RPSL set grammar. The
+transport distinguishes a payload, empty reply and not-found reply; server,
+framing, timeout and transport failures throw. A successful batch reports
+the selected sources in priority order, not per-member provenance. Each
+nonempty call opens its own session. The existing CLI has no set-resolution
+subcommand and its output is unchanged.
 
 ## Protocol and data caveats
 
@@ -330,7 +360,7 @@ mutable.
 
 ## Scope
 
-This proof of concept supports direct-ASN IPv4 and IPv6 origin lookups, one
+The `asroutes` command supports direct-ASN IPv4 and IPv6 origin lookups, one
 address family per invocation. Mixed-family output, AS-set expansion, prefix
 aggregation, caching, policy generation, and RouteObjects UI integration remain
 outside its scope.

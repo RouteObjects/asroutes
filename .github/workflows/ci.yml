@@ -52,11 +52,11 @@ jobs:
           test "$("${binary}" --version)" = "0.2.0"
           "${binary}" --help >/dev/null
 
-      - name: Build ASRoutesClient for the iOS 18 simulator
+      - name: Build IRRdClient for the iOS 18 simulator
         run: |
           sdk_path="$(xcrun --sdk iphonesimulator --show-sdk-path)"
           swift build \
-            --target ASRoutesClient \
+            --target IRRdClient \
             --triple arm64-apple-ios18.0-simulator \
             --sdk "${sdk_path}"
 

@@ -14,11 +14,12 @@
 import NIOCore
 
 /// One complete response in IRRd's compact, byte-counted query protocol.
-enum IRRdResponse: Sendable, Equatable {
-    // Preserve the exact server-announced length with the decoded payload so downstream
-    // protocol handling never has to reconstruct IRRd's terminating-line-feed byte semantics.
+public enum IRRdResponse: Sendable, Equatable {
+    /// A data frame, retaining the server-announced byte length including the final LF.
     case success(payload: String, announcedByteCount: Int)
+    /// The server returned an empty success frame (`C`).
     case empty
+    /// The server returned a key-not-found frame (`D`); domain meaning depends on the query.
     case notFound
 }
 
@@ -63,7 +64,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
         while try decode(context: context, buffer: &buffer) == .continue {}
 
         guard state == .awaitingHeader, buffer.readableBytes == 0 else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "connection closed with an incomplete IRRd response"
             )
         }
@@ -76,7 +77,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
     ) throws -> DecodingState {
         guard let newlineIndex = buffer.readableBytesView.firstIndex(of: UInt8(ascii: "\n")) else {
             guard buffer.readableBytes <= Self.maximumHeaderBytes else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "response header exceeded \(Self.maximumHeaderBytes) bytes without a line feed"
                 )
             }
@@ -88,7 +89,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
             to: newlineIndex
         )
         guard headerLength <= Self.maximumHeaderBytes else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "response header exceeded \(Self.maximumHeaderBytes) bytes"
             )
         }
@@ -98,19 +99,19 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
         buffer.moveReaderIndex(forwardBy: 1)
 
         guard let status = header.first else {
-            throw IRRdOriginRouteClientError.protocolViolation("response header was empty")
+            throw IRRdSessionError.protocolViolation("response header was empty")
         }
 
         switch status {
         case UInt8(ascii: "A"):
             let byteCount = try parseAnnouncedByteCount(header.dropFirst())
             guard byteCount > 0 else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "a successful response must announce at least its terminating line feed"
                 )
             }
             guard byteCount <= maximumResponseBytes else {
-                throw IRRdOriginRouteClientError.responseTooLarge(
+                throw IRRdSessionError.responseTooLarge(
                     limit: maximumResponseBytes,
                     announced: byteCount
                 )
@@ -124,7 +125,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
 
         case UInt8(ascii: "C"):
             guard header.count == 1 else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "empty-success response contained unexpected header data"
                 )
             }
@@ -133,7 +134,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
 
         case UInt8(ascii: "D"):
             guard header.count == 1 else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "not-found response contained unexpected header data"
                 )
             }
@@ -142,19 +143,19 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
 
         case UInt8(ascii: "F"):
             guard header.count >= 2, header[1] == UInt8(ascii: " ") else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "server-failure response did not contain the required message separator"
                 )
             }
             guard let message = String(validating: header.dropFirst(2), as: UTF8.self) else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "server-failure message was not valid UTF-8"
                 )
             }
-            throw IRRdOriginRouteClientError.serverFailure(message)
+            throw IRRdSessionError.serverFailure(message)
 
         default:
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "unknown response status byte 0x\(String(status, radix: 16))"
             )
         }
@@ -181,7 +182,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
                 as: UInt8.self
             ) == UInt8(ascii: "\n")
         else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "successful response payload did not end with a line feed"
             )
         }
@@ -189,7 +190,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
             buffer.getInteger(at: payloadStart + byteCount, as: UInt8.self) == UInt8(ascii: "C"),
             buffer.getInteger(at: payloadStart + byteCount + 1, as: UInt8.self) == UInt8(ascii: "\n")
         else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "successful response was not followed by the C completion marker"
             )
         }
@@ -199,7 +200,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
             let content = buffer.getBytes(at: payloadStart, length: contentByteCount),
             let payload = String(validating: content, as: UTF8.self)
         else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "successful response payload was not valid UTF-8"
             )
         }
@@ -214,7 +215,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
 
     private func parseAnnouncedByteCount(_ bytes: ArraySlice<UInt8>) throws -> Int {
         guard !bytes.isEmpty else {
-            throw IRRdOriginRouteClientError.protocolViolation(
+            throw IRRdSessionError.protocolViolation(
                 "successful response omitted its byte count"
             )
         }
@@ -222,7 +223,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
         var value = 0
         for byte in bytes {
             guard byte >= UInt8(ascii: "0"), byte <= UInt8(ascii: "9") else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "successful response contained a non-decimal byte count"
                 )
             }
@@ -232,7 +233,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
                 Int(byte - UInt8(ascii: "0"))
             )
             guard !multiplied.overflow, !added.overflow else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "successful response byte count was too large to represent"
                 )
             }
@@ -245,7 +246,7 @@ struct IRRdFrameDecoder: ByteToMessageDecoder {
         let total = sessionResponseBytes.addingReportingOverflow(byteCount)
         guard !total.overflow, total.partialValue <= maximumSessionResponseBytes else {
             let reportedTotal = total.overflow ? Int.max : total.partialValue
-            throw IRRdOriginRouteClientError.sessionResponseTooLarge(
+            throw IRRdSessionError.sessionResponseTooLarge(
                 limit: maximumSessionResponseBytes,
                 accumulated: reportedTotal
             )

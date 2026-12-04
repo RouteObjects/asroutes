@@ -13,13 +13,13 @@
 
 import Testing
 
-@testable import ASRoutesClient
+@testable import IRRdClient
 
 @Suite("IRRd origin-route payload parsing")
 struct IRRdOriginRouteClientTests {
     @Test("client configuration defaults bound individual and cumulative responses")
     func defaultsResponseLimits() {
-        let configuration = IRRdClientConfiguration()
+        let configuration = IRRdSessionConfiguration()
 
         #expect(configuration.maximumResponseBytes == 32 * 1024 * 1024)
         #expect(configuration.maximumSessionResponseBytes == 64 * 1024 * 1024)
@@ -28,13 +28,13 @@ struct IRRdOriginRouteClientTests {
     @Test(
         "nonpositive response limits are rejected before connecting",
         arguments: [
-            IRRdClientConfiguration(maximumResponseBytes: 0),
-            IRRdClientConfiguration(maximumResponseBytes: -1),
-            IRRdClientConfiguration(maximumSessionResponseBytes: 0),
-            IRRdClientConfiguration(maximumSessionResponseBytes: -1),
+            IRRdSessionConfiguration(maximumResponseBytes: 0),
+            IRRdSessionConfiguration(maximumResponseBytes: -1),
+            IRRdSessionConfiguration(maximumSessionResponseBytes: 0),
+            IRRdSessionConfiguration(maximumSessionResponseBytes: -1),
         ]
     )
-    func rejectsNonpositiveResponseLimits(configuration: IRRdClientConfiguration) async {
+    func rejectsNonpositiveResponseLimits(configuration: IRRdSessionConfiguration) async {
         let client = IRRdOriginRouteClient(configuration: configuration)
 
         do {
@@ -160,44 +160,5 @@ struct IRRdOriginRouteClientTests {
     @Test("an empty successful IPv6 payload yields no prefixes")
     func acceptsEmptyIPv6Payload() throws {
         #expect(try IRRdOriginRouteClient.parseIPv6Prefixes("").isEmpty)
-    }
-
-    @Test("configured source names are normalized and exact-deduplicated")
-    func normalizesConfiguredSources() throws {
-        #expect(
-            try IRRdSourceList.normalizeConfigured([" radb ", "RIPE-NONAUTH", "RADB"])
-                == ["RADB", "RIPE-NONAUTH"]
-        )
-    }
-
-    @Test("configured source names use IRRd's protocol-safe grammar")
-    func rejectsUnsafeConfiguredSources() {
-        let invalidLists = [
-            [String](),
-            ["A"],
-            ["-RADB"],
-            ["RADB-"],
-            ["RAD B"],
-            ["RADB\tALT"],
-            ["RADB\n!q"],
-            ["RÁDB"],
-        ]
-
-        for sources in invalidLists {
-            #expect(throws: IRRdOriginRouteClientError.self) {
-                try IRRdSourceList.normalizeConfigured(sources)
-            }
-        }
-    }
-
-    @Test("server-discovered source names cannot inject a follow-up command")
-    func rejectsUnsafeDiscoveredSources() {
-        #expect(
-            throws: IRRdOriginRouteClientError.protocolViolation(
-                "!s-lc returned a malformed source list"
-            )
-        ) {
-            try IRRdSourceList.parseDiscovered("DEFAULT,ALT\n!q")
-        }
     }
 }

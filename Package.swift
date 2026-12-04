@@ -22,7 +22,7 @@ let package = Package(
         .macOS(.v15),
     ],
     products: [
-        .library(name: "ASRoutesClient", targets: ["ASRoutesClient"]),
+        .library(name: "IRRdClient", targets: ["IRRdClient"]),
         .executable(name: "asroutes", targets: ["ASRoutesExecutable"]),
     ],
     dependencies: [
@@ -40,8 +40,9 @@ let package = Package(
         ),
     ],
     targets: [
+        // CHANGE: Origin queries and compact sessions share one library; only the CLI needs ArgumentParser.
         .target(
-            name: "ASRoutesClient",
+            name: "IRRdClient",
             dependencies: [
                 .product(name: "CIDR", package: "swift-cidr"),
                 .product(name: "NIOCore", package: "swift-nio"),
@@ -53,7 +54,7 @@ let package = Package(
         .target(
             name: "ASRoutesCLI",
             dependencies: [
-                "ASRoutesClient",
+                "IRRdClient",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "CIDR", package: "swift-cidr"),
             ],
@@ -67,19 +68,33 @@ let package = Package(
             path: "Sources/ASRoutesExecutable"
         ),
         .testTarget(
-            name: "ASRoutesClientTests",
+            name: "IRRdClientTests",
             dependencies: [
-                "ASRoutesClient",
-                "ASRoutesCLI",
-                .product(name: "CIDR", package: "swift-cidr"),
+                "IRRdClient",
+                .product(name: "NIOCore", package: "swift-nio"),
                 .product(name: "NIOEmbedded", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
             ]
+        ),
+        .testTarget(
+            name: "IRRdOriginRouteClientTests",
+            dependencies: [
+                "ASRoutesCLI",
+                "IRRdClient",
+                .product(name: "CIDR", package: "swift-cidr"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
+            ],
+            // CHANGE: Share the single lab corpus with the offline verifier and bundle
+            // it for XCTest/Swift Testing runners that do not have the source checkout.
+            path: "Tests",
+            exclude: ["ASRoutesCLITests", "IRRdClientTests"],
+            sources: ["IRRdOriginRouteClientTests"],
+            resources: [.copy("Fixtures/AS-LAB")]
         ),
         .testTarget(
             name: "ASRoutesCLITests",
             dependencies: [
-                "ASRoutesClient",
+                "IRRdClient",
                 "ASRoutesCLI",
                 .product(name: "CIDR", package: "swift-cidr"),
             ],

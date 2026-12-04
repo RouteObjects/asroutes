@@ -55,7 +55,7 @@ final class IRRdResponseDeadlineHandler: ChannelDuplexHandler, @unchecked Sendab
 
         guard remainingResponses > 0 else {
             context.fireErrorCaught(
-                IRRdOriginRouteClientError.protocolViolation(
+                IRRdSessionError.protocolViolation(
                     "received an IRRd response when none was expected"
                 )
             )
@@ -96,7 +96,7 @@ final class IRRdResponseDeadlineHandler: ChannelDuplexHandler, @unchecked Sendab
 
         try await eventLoop.submit {
             guard count > 0 else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "attempted to arm a response deadline with no expected responses"
                 )
             }
@@ -105,12 +105,12 @@ final class IRRdResponseDeadlineHandler: ChannelDuplexHandler, @unchecked Sendab
                 self.remainingResponses == 0,
                 self.timeoutTask == nil
             else {
-                throw IRRdOriginRouteClientError.protocolViolation(
+                throw IRRdSessionError.protocolViolation(
                     "attempted to replace an active IRRd response deadline"
                 )
             }
             guard self.context != nil else {
-                throw IRRdOriginRouteClientError.transportFailure(
+                throw IRRdSessionError.transportFailure(
                     "response deadline handler was not attached to the channel"
                 )
             }
@@ -128,7 +128,7 @@ final class IRRdResponseDeadlineHandler: ChannelDuplexHandler, @unchecked Sendab
             self.timeoutTask = nil
             self.remainingResponses = 0
             guard let context = self.context else { return }
-            context.fireErrorCaught(IRRdOriginRouteClientError.timeout(operation: "response"))
+            context.fireErrorCaught(IRRdSessionError.timeout(operation: "response"))
             context.close(promise: nil)
         }
     }

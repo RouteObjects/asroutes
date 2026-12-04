@@ -16,7 +16,7 @@ import Foundation
 import NIOEmbedded
 import Testing
 
-@testable import ASRoutesClient
+@testable import IRRdClient
 
 @Suite("prompt cancellation bridge")
 struct PromptCancellationTests {

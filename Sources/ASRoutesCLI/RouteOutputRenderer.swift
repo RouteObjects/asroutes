@@ -11,9 +11,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import CIDR
 import Foundation
+import IRRdClient
 
 enum RouteOutputFormat: Sendable, CaseIterable {
     case raw
