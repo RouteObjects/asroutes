@@ -11,9 +11,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import CIDR
 import Foundation
+import IRRdClient
 import Testing
 
 @testable import ASRoutesCLI
@@ -231,7 +231,7 @@ struct ASRoutesCommandTests {
     @Test("application dispatches to the selected typed lookup")
     func dispatchesSelectedAddressFamily() async throws {
         let calls = LookupCallRecorder()
-        let configuration = IRRdClientConfiguration(host: "rr.example.net")
+        let configuration = IRRdSessionConfiguration(host: "rr.example.net")
         let asns = [AutonomousSystemNumber(701)]
         let application = ASRoutesApplication(
             routeLookup: { _, asns in
@@ -267,7 +267,7 @@ struct ASRoutesCommandTests {
         )
 
         try await application.run(
-            configuration: IRRdClientConfiguration(host: "rr.example.net"),
+            configuration: IRRdSessionConfiguration(host: "rr.example.net"),
             asns: [AutonomousSystemNumber(701)]
         )
 
@@ -287,7 +287,7 @@ struct ASRoutesCommandTests {
             routeLookup: { _, _ in routes },
             outputWriter: { output.record($0) }
         )
-        let configuration = IRRdClientConfiguration(host: "rr.example.net")
+        let configuration = IRRdSessionConfiguration(host: "rr.example.net")
         let asns = [AutonomousSystemNumber(701)]
 
         try await application.run(configuration: configuration, asns: asns)
@@ -311,7 +311,7 @@ struct ASRoutesCommandTests {
 
         await #expect(throws: SyntheticOutputError.failed) {
             try await application.run(
-                configuration: IRRdClientConfiguration(host: "rr.example.net"),
+                configuration: IRRdSessionConfiguration(host: "rr.example.net"),
                 asns: [AutonomousSystemNumber(701)]
             )
         }
@@ -350,7 +350,8 @@ private enum SyntheticOutputError: Error {
     case failed
 }
 
-private final class DataOutputRecorder: @unchecked Sendable {
+// Shared by CLI tests so a zero-byte write is distinguishable from no write at all.
+final class DataOutputRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var outputs: [Data] = []
 

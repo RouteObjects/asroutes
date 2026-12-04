@@ -86,14 +86,6 @@ if [[ "$(uname -s)" == "Linux" ]]; then
     fi
 fi
 
-if [[ "$(uname -s)" == "Darwin" ]]; then
-    sdk_path="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-    swift build \
-        --target ASRoutesClient \
-        --triple arm64-apple-ios18.0-simulator \
-        --sdk "${sdk_path}"
-fi
-
 [[ -z "$(git status --short)" ]] ||
     fail "Release checks changed the working tree."
 

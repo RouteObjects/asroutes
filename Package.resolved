@@ -1,5 +1,5 @@
 {
-  "originHash" : "f5e3b1005cd9acb2fc8c94d00f40074e0df7e7737d881984b541a97f8f958ea1",
+  "originHash" : "afe213ad5f1ed2df91a3d27fbcadde351b4fe7fc05ce97a13f3a7fd7e01f4adb",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RouteObjects/swift-cidr.git",
       "state" : {
-        "revision" : "f8d8077191342e58e4f593531d3e7cfb7625988e",
-        "version" : "0.8.1"
+        "revision" : "ae956313ebbcb5a6f9d20b74626ce5b6e2e69839",
+        "version" : "0.11.0"
       }
     },
     {
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "a0cb0954ecb21e4e31b0070e6ed5674e8556685a",
         "version" : "1.6.0"
+      }
+    },
+    {
+      "identity" : "swift-irrd-client",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/RouteObjects/swift-irrd-client.git",
+      "state" : {
+        "revision" : "af402d2561edd7c8dc1f51eaa7324a330f862f89",
+        "version" : "0.1.0"
       }
     },
     {

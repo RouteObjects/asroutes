@@ -11,10 +11,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import ArgumentParser
 import CIDR
 import Foundation
+import IRRdClient
 
 // Package access lets the thin executable invoke Argument Parser directly while this
 // command remains in the regular ASRoutesCLI module used by tests.
@@ -131,12 +131,12 @@ extension RouteOutputFormat: EnumerableFlag {
 struct ASRoutesApplication: Sendable {
     typealias IPv4RouteLookup =
         @Sendable (
-            _ configuration: IRRdClientConfiguration,
+            _ configuration: IRRdSessionConfiguration,
             _ asns: [AutonomousSystemNumber]
         ) async throws -> [ASOriginIPv4Routes]
     typealias IPv6RouteLookup =
         @Sendable (
-            _ configuration: IRRdClientConfiguration,
+            _ configuration: IRRdSessionConfiguration,
             _ asns: [AutonomousSystemNumber]
         ) async throws -> [ASOriginIPv6Routes]
     typealias RouteLookup = IPv4RouteLookup
@@ -173,7 +173,7 @@ struct ASRoutesApplication: Sendable {
     }
 
     func run(
-        configuration: IRRdClientConfiguration,
+        configuration: IRRdSessionConfiguration,
         asns: [AutonomousSystemNumber]
     ) async throws {
         try await run(
@@ -185,7 +185,7 @@ struct ASRoutesApplication: Sendable {
     }
 
     func run(
-        configuration: IRRdClientConfiguration,
+        configuration: IRRdSessionConfiguration,
         asns: [AutonomousSystemNumber],
         addressFamily: RouteFamilyOption,
         outputFormat: RouteOutputFormat = .raw
@@ -264,7 +264,7 @@ enum CLIConfigurationBuilder {
         sources: String?,
         connectTimeoutSeconds: Double,
         queryTimeoutSeconds: Double
-    ) throws -> IRRdClientConfiguration {
+    ) throws -> IRRdSessionConfiguration {
         let normalizedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalizedHost.isEmpty else {
             throw ValidationError("--host must not be empty.")
@@ -279,7 +279,7 @@ enum CLIConfigurationBuilder {
             throw ValidationError("--query-timeout must be a finite value greater than zero.")
         }
 
-        return IRRdClientConfiguration(
+        return IRRdSessionConfiguration(
             host: normalizedHost,
             port: port,
             sources: try parseSources(sources),

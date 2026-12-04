@@ -17,7 +17,7 @@ concurrency:
 jobs:
   macos:
     name: macOS
-    # CHANGE: Keep the higher-cost macOS and iOS checks available for deliberate validation only.
+    # CHANGE: Keep the higher-cost macOS checks available for deliberate validation only.
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15
     timeout-minutes: 20
@@ -51,14 +51,6 @@ jobs:
           binary="$(swift build -c release --show-bin-path)/asroutes"
           test "$("${binary}" --version)" = "0.2.0"
           "${binary}" --help >/dev/null
-
-      - name: Build ASRoutesClient for the iOS 18 simulator
-        run: |
-          sdk_path="$(xcrun --sdk iphonesimulator --show-sdk-path)"
-          swift build \
-            --target ASRoutesClient \
-            --triple arm64-apple-ios18.0-simulator \
-            --sdk "${sdk_path}"
 
   linux:
     name: Linux ${{ matrix.arch }}

@@ -11,9 +11,9 @@
 //
 //===----------------------------------------------------------------------===//
 
-import ASRoutesClient
 import CIDR
 import Foundation
+import IRRdClient
 import Testing
 
 @testable import ASRoutesCLI
