@@ -27,6 +27,11 @@ Swift Collections 1.6.0
   Source: https://github.com/apple/swift-collections
   License: Apache License 2.0 with Runtime Library Exception
 
+swift-irrd-client 0.1.0
+  Revision: af402d2561edd7c8dc1f51eaa7324a330f862f89
+  Source: https://github.com/RouteObjects/swift-irrd-client
+  License: Apache License 2.0
+
 SwiftNIO 2.104.0
   Revision: 6db9d9abd92ad7399b8a564cafbb87d3507245fa
   Source: https://github.com/apple/swift-nio

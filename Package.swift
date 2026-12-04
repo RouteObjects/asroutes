@@ -20,8 +20,11 @@ let package = Package(
     platforms: [.macOS(.v15)],
     products: [.executable(name: "asroutes", targets: ["ASRoutesExecutable"])],
     dependencies: [
-        // CHANGE: Rehearse the extraction with the sibling checkout until a tagged library is available.
-        .package(path: "../swift-irrd-client"),
+        // CHANGE: Accept patch releases without opting into a potentially breaking pre-1.0 minor release.
+        .package(
+            url: "https://github.com/RouteObjects/swift-irrd-client.git",
+            .upToNextMinor(from: "0.1.0")
+        ),
         .package(
             url: "https://github.com/RouteObjects/swift-cidr.git",
             .upToNextMinor(from: "0.11.0")

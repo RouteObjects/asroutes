@@ -21,8 +21,9 @@ snapshot of routes currently visible in the global BGP table.
   executable
 - TCP access to an IRRd raw-Whois service (normally port 43)
 
-This development checkout uses `swift-cidr` 0.11.0, SwiftNIO 2.104.0, and
-Swift Argument Parser 1.7.0. `Package.resolved` records the exact revisions.
+This development checkout uses `swift-irrd-client` 0.1.0, `swift-cidr` 0.11.0,
+SwiftNIO 2.104.0, and Swift Argument Parser 1.7.0. `Package.resolved` records
+the exact revisions.
 The [published 0.2.0 release](Documentation/ReleaseNotes/0.2.0.md) used
 `swift-cidr` 0.8.1.
 
@@ -40,8 +41,7 @@ No Swift toolchain is required to install or run the prebuilt executable.
 
 ## Build from source
 
-To build the **published 0.2.0 release**, check out its tag. This version
-resolves its dependencies without a sibling checkout:
+To build the **published 0.2.0 release**, check out its tag:
 
 ```sh
 git clone --branch 0.2.0 https://github.com/RouteObjects/asroutes.git
@@ -50,14 +50,12 @@ swift build -c release --product asroutes
 .build/release/asroutes --version
 ```
 
-For **this unreleased development branch**, place `asroutes/` and
-`swift-irrd-client/` next to each other. The manifest uses the local path
-`../swift-irrd-client`; cloning `asroutes` alone is not sufficient for this
-branch. Run the same `swift build` command from `asroutes/` and test the CLI
-from that directory:
+On **this unreleased development branch**, SwiftPM fetches the tagged
+`swift-irrd-client` dependency from GitHub. From the `asroutes` checkout:
 
 ```sh
-swift test
+swift build -c release --product asroutes
+./scripts/test.sh
 ```
 
 The SwiftPM executable product, source-built binary, and published command are
@@ -186,10 +184,9 @@ partial route snapshot on standard output.
 ## Library usage
 
 This development checkout vends the `asroutes` executable, not a library.
-For Swift code, depend on the sibling **`swift-irrd-client`** package
-directly and import **`IRRdClient`**. With both checkouts present,
-`../swift-irrd-client/README.md` documents the SwiftPM integration and
-the typed origin and compact query APIs.
+For Swift code, depend directly on [`swift-irrd-client`](https://github.com/RouteObjects/swift-irrd-client/tree/0.1.0)
+and import `IRRdClient`. The library's README shows how to add its SwiftPM
+product and use the typed origin and compact query APIs.
 
 The [published 0.2.0 library](https://github.com/RouteObjects/asroutes/blob/0.2.0/README.md#library-usage)
 is unchanged at its tag. When migrating from that version, replace the
