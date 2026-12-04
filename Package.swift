@@ -17,18 +17,14 @@ import PackageDescription
 
 let package = Package(
     name: "asroutes",
-    platforms: [
-        .iOS(.v18),
-        .macOS(.v15),
-    ],
-    products: [
-        .library(name: "IRRdClient", targets: ["IRRdClient"]),
-        .executable(name: "asroutes", targets: ["ASRoutesExecutable"]),
-    ],
+    platforms: [.macOS(.v15)],
+    products: [.executable(name: "asroutes", targets: ["ASRoutesExecutable"])],
     dependencies: [
+        // CHANGE: Rehearse the extraction with the sibling checkout until a tagged library is available.
+        .package(path: "../swift-irrd-client"),
         .package(
             url: "https://github.com/RouteObjects/swift-cidr.git",
-            .upToNextMinor(from: "0.8.1")
+            .upToNextMinor(from: "0.11.0")
         ),
         .package(
             url: "https://github.com/apple/swift-nio.git",
@@ -40,21 +36,12 @@ let package = Package(
         ),
     ],
     targets: [
-        // CHANGE: Origin queries and compact sessions share one library; only the CLI needs ArgumentParser.
-        .target(
-            name: "IRRdClient",
-            dependencies: [
-                .product(name: "CIDR", package: "swift-cidr"),
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
-            ]
-        ),
         // Keep command behavior in an importable target so Xcode can build its tests;
         // the separately named executable target below now owns only process startup.
         .target(
             name: "ASRoutesCLI",
             dependencies: [
-                "IRRdClient",
+                .product(name: "IRRdClient", package: "swift-irrd-client"),
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "CIDR", package: "swift-cidr"),
             ],
@@ -67,42 +54,14 @@ let package = Package(
             // testable module in both SwiftPM and Xcode.
             path: "Sources/ASRoutesExecutable"
         ),
-        // CHANGE: Share the loopback server and one copy of the lab corpus between the
-        // test suites without making the library tests depend on CLI code.
-        .target(
-            name: "IRRdTestSupport",
-            dependencies: [
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOPosix", package: "swift-nio"),
-            ],
-            path: "Tests",
-            exclude: ["ASRoutesCLITests", "IRRdClientTests", "IRRdOriginRouteClientTests"],
-            sources: ["IRRdTestSupport"],
-            resources: [.copy("Fixtures/AS-LAB")]
-        ),
-        .testTarget(
-            name: "IRRdClientTests",
-            dependencies: [
-                "IRRdClient",
-                .product(name: "NIOCore", package: "swift-nio"),
-                .product(name: "NIOEmbedded", package: "swift-nio"),
-            ]
-        ),
-        .testTarget(
-            name: "IRRdOriginRouteClientTests",
-            dependencies: [
-                "IRRdClient",
-                "IRRdTestSupport",
-                .product(name: "CIDR", package: "swift-cidr"),
-            ]
-        ),
         .testTarget(
             name: "ASRoutesCLITests",
             dependencies: [
-                "IRRdClient",
-                "IRRdTestSupport",
                 "ASRoutesCLI",
+                .product(name: "IRRdClient", package: "swift-irrd-client"),
                 .product(name: "CIDR", package: "swift-cidr"),
+                .product(name: "NIOCore", package: "swift-nio"),
+                .product(name: "NIOPosix", package: "swift-nio"),
             ],
             path: "Tests/ASRoutesCLITests"
         ),
