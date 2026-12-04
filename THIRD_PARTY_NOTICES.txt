@@ -32,8 +32,8 @@ swift-irrd-client 0.1.0
   Source: https://github.com/RouteObjects/swift-irrd-client
   License: Apache License 2.0
 
-SwiftNIO 2.104.0
-  Revision: 6db9d9abd92ad7399b8a564cafbb87d3507245fa
+SwiftNIO 2.105.3
+  Revision: 7b21dca05cdb80b9806b3000ccc375d3306544e5
   Source: https://github.com/apple/swift-nio
   License: Apache License 2.0
 
@@ -66,7 +66,7 @@ Swift license information: https://www.swift.org/legal/license.html
 SwiftNIO NOTICE
 ---------------
 
-The following is the complete NOTICE distributed with SwiftNIO 2.104.0.
+The following is the complete NOTICE distributed with SwiftNIO 2.105.3.
 Its reference to a `license` directory describes the complete SwiftNIO
 distribution. The asroutes binary links SwiftNIO's NIOCore and NIOPosix target
 closure: applicable Apache License 2.0 terms are in the accompanying LICENSE,
