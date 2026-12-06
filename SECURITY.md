@@ -3,13 +3,12 @@
 ## Supported versions
 
 Security fixes are provided for the latest released version of `asroutes`.
-Until 0.3.0 is published, 0.2.x remains the supported series.
 
 | Version | Supported                 |
 | ------- | ------------------------- |
-| 0.3.x   | Upon publication of 0.3.0 |
-| 0.2.x   | Until 0.3.0 is published  |
-| < 0.2   | No                        |
+| 0.4.x   | Upon publication of 0.4.0 |
+| 0.3.x   | Until 0.4.0 is published  |
+| < 0.3   | No                        |
 
 ## Reporting a vulnerability
 
