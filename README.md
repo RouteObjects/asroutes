@@ -91,10 +91,10 @@ response defaults.
 
 ### Read ASNs from standard input
 
-This checkout adds `--asns-from -` (not in the 0.3.0 release). Standard input
-is read only when explicitly requested: use either positional ASNs or
-`--asns-from -`, never both. Only `-` is accepted, not a file path. To read a
-file, use shell redirection: `.build/release/asroutes --asns-from - < asns.txt`.
+Use `--stdin` to read ASNs from standard input instead of passing them on the
+command line (available in this checkout, not in the 0.3.0 release). The flag
+takes no value and cannot be combined with positional ASNs. To read a file,
+use shell redirection: `.build/release/asroutes --stdin < asns.txt`.
 
 Supply one canonical ASN per line (`701` or `AS701`). LF and CRLF are
 accepted, and the last line need not end in a newline. Whitespace is not
@@ -111,9 +111,9 @@ local IRRd, select the same endpoint and source for both commands. Only
 ```bash
 set -o pipefail
 irrresolve as-set --host 127.0.0.1 --port 4343 --sources LABA AS-LAB |
-  .build/release/asroutes -4 --asns-from - --host 127.0.0.1 --port 4343 --sources LABA
+  .build/release/asroutes -4 --stdin --host 127.0.0.1 --port 4343 --sources LABA
 irrresolve as-set --host 127.0.0.1 --port 4343 --sources LABA AS-LAB |
-  .build/release/asroutes -6 --asns-from - --host 127.0.0.1 --port 4343 --sources LABA
+  .build/release/asroutes -6 --stdin --host 127.0.0.1 --port 4343 --sources LABA
 ```
 
 `pipefail` distinguishes a failed producer from a successful lookup with no

@@ -82,7 +82,7 @@ class PipelineTests(unittest.TestCase):
                 return child
 
             producer = start([self.resolver, "as-set", *self.endpoint, "AS-LAB"], subprocess.DEVNULL)
-            consumer = start([self.routes, family, "--asns-from", "-", *self.endpoint], producer.stdout)
+            consumer = start([self.routes, family, "--stdin", *self.endpoint], producer.stdout)
             producer.stdout.close()
             self.serve("irrresolve", [("!iAS-LAB,1", members)], quit=not rejected)
             if queries:
@@ -115,7 +115,7 @@ class PipelineTests(unittest.TestCase):
     def test_empty_stdin_all_formats(self):
         for output in ("--raw", "--grouped", "--json"):
             with self.subTest(output=output):
-                result = subprocess.run([self.routes, output, "--asns-from", "-", *self.endpoint],
+                result = subprocess.run([self.routes, output, "--stdin", *self.endpoint],
                                         input=b"", capture_output=True, timeout=TIMEOUT)
                 self.assertEqual((result.returncode, result.stderr), (0, b""))
                 if output == "--json":
@@ -129,10 +129,18 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.pipeline("-6", b"F denied\n", rejected=True), b"")
 
     def test_malformed_input_never_connects_or_writes_routes(self):
-        result = subprocess.run([self.routes, "--asns-from", "-", *self.endpoint],
+        result = subprocess.run([self.routes, "--stdin", *self.endpoint],
                                 input=b"AS64496\ninvalid\n", capture_output=True, timeout=TIMEOUT)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"line 2", result.stderr.lower())
+        self.assertEqual(result.stdout, b"")
+        self.no_more_connections()
+
+    def test_old_stdin_option_is_not_an_alias(self):
+        result = subprocess.run([self.routes, "--asns-from", "-", *self.endpoint],
+                                input=b"", capture_output=True, timeout=TIMEOUT)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"--asns-from", result.stderr)
         self.assertEqual(result.stdout, b"")
         self.no_more_connections()
 
