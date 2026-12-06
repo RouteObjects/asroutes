@@ -57,13 +57,31 @@ package struct ASRoutesCommand: AsyncParsableCommand {
     @Option(name: .long, help: "Timeout for each IRRd response in seconds.")
     var queryTimeout = 30.0
 
-    @Argument(help: "One or more AS numbers, written as 701 or AS701.")
+    @Option(
+        name: .long,
+        help: "Use '-' to read one ASN per line from stdin instead of positional ASNs."
+    )
+    var asnsFrom: String?
+
+    @Argument(help: "AS numbers, written as 701 or AS701. Omit when using --asns-from -.")
     var asnOperands: [String] = []
 
     package init() {}
 
+    package func validate() throws {
+        if let asnsFrom {
+            guard asnsFrom == "-" else {
+                throw ValidationError("--asns-from accepts only '-' (standard input).")
+            }
+            guard asnOperands.isEmpty else {
+                throw ValidationError("Positional ASNs cannot be combined with --asns-from -.")
+            }
+        } else if asnOperands.isEmpty {
+            throw ValidationError("Supply at least one positional ASN or use --asns-from -.")
+        }
+    }
+
     package mutating func run() async throws {
-        let asns = try ASNOperandParser.parse(asnOperands)
         let clientConfiguration = try CLIConfigurationBuilder.make(
             host: host,
             port: port,
@@ -71,6 +89,15 @@ package struct ASRoutesCommand: AsyncParsableCommand {
             connectTimeoutSeconds: connectTimeout,
             queryTimeoutSeconds: queryTimeout
         )
+
+        // CHANGE: Only an explicit '-' reads stdin. Finish validating the whole input
+        // before the first lookup so a bad final line cannot produce a partial snapshot.
+        let asns =
+            if asnsFrom == "-" {
+                try ASNStandardInput.read(from: .standardInput)
+            } else {
+                try ASNOperandParser.parse(asnOperands)
+            }
 
         try await ASRoutesApplication.live.run(
             configuration: clientConfiguration,
@@ -237,7 +264,7 @@ enum ASNOperandParser {
         return result
     }
 
-    private static func parseCanonicalOperand(
+    static func parseCanonicalOperand(
         _ operand: String
     ) -> AutonomousSystemNumber? {
         // Keep the optional CLI prefix local so ASN parsing needs only swift-cidr.
