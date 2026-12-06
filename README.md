@@ -89,6 +89,44 @@ swift run asroutes --host rr.ntt.net --port 43 --sources RADB,RIPE AS701
 deployment needs values other than the 10-second connection and 30-second
 response defaults.
 
+### Read ASNs from standard input
+
+This checkout adds `--asns-from -` (not in the 0.3.0 release). Standard input
+is read only when explicitly requested: use either positional ASNs or
+`--asns-from -`, never both. Only `-` is accepted, not a file path. To read a
+file, use shell redirection: `.build/release/asroutes --asns-from - < asns.txt`.
+
+Supply one canonical ASN per line (`701` or `AS701`). LF and CRLF are
+accepted, and the last line need not end in a newline. Whitespace is not
+trimmed; blank lines and comments are invalid. The stream is limited to 4 MiB
+including line endings and 100,000 records before deduplication. The complete
+input is checked before connecting: a malformed record reports its line number
+on stderr and produces no route output. A zero-byte stream succeeds without
+connecting; raw and grouped output are empty, and JSON is an empty array.
+
+For example, with `irrresolve` available and the AS-LAB fixture served by a
+local IRRd, select the same endpoint and source for both commands. Only
+`asroutes` needs an address family:
+
+```bash
+set -o pipefail
+irrresolve as-set --host 127.0.0.1 --port 4343 --sources LABA AS-LAB |
+  .build/release/asroutes -4 --asns-from - --host 127.0.0.1 --port 4343 --sources LABA
+irrresolve as-set --host 127.0.0.1 --port 4343 --sources LABA AS-LAB |
+  .build/release/asroutes -6 --asns-from - --host 127.0.0.1 --port 4343 --sources LABA
+```
+
+`pipefail` distinguishes a failed producer from a successful lookup with no
+visible members: either can send zero bytes to `asroutes`.
+
+To test both pipelines without a running IRRd, pass the two built binaries to
+the optional fixture test (Python 3). It serves the pinned AS-LAB data over
+loopback and compares stdout byte for byte with the expected prefixes:
+
+```sh
+python3 scripts/test-as-lab-pipeline.py /path/to/irrresolve .build/release/asroutes
+```
+
 ### Output formats
 
 By default, `asroutes` writes only prefixes, one per line, with no ASN headers
@@ -166,7 +204,8 @@ ASN; raw output intentionally discards that attribution. In every format,
 `asroutes` retains covered more-specifics and does not aggregate or summarize
 the server's answer.
 
-Duplicate ASN operands are queried once and retain their first-seen position.
+In either input mode, duplicate ASNs are queried once and retain their
+first-seen position.
 An invalid operand, connection failure, timeout, malformed response, or invalid
 prefix produces an error on standard error and a nonzero exit status. Output is
 buffered until the entire query succeeds, so a failed request does not leave a
