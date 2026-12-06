@@ -57,27 +57,24 @@ package struct ASRoutesCommand: AsyncParsableCommand {
     @Option(name: .long, help: "Timeout for each IRRd response in seconds.")
     var queryTimeout = 30.0
 
-    @Option(
-        name: .long,
-        help: "Use '-' to read one ASN per line from stdin instead of positional ASNs."
+    @Flag(
+        name: .customLong("stdin"),
+        help: "Read one ASN per line from standard input instead of positional arguments."
     )
-    var asnsFrom: String?
+    var readFromStandardInput = false
 
-    @Argument(help: "AS numbers, written as 701 or AS701. Omit when using --asns-from -.")
+    @Argument(help: "AS numbers, written as 701 or AS701. Omit when using --stdin.")
     var asnOperands: [String] = []
 
     package init() {}
 
     package func validate() throws {
-        if let asnsFrom {
-            guard asnsFrom == "-" else {
-                throw ValidationError("--asns-from accepts only '-' (standard input).")
-            }
+        if readFromStandardInput {
             guard asnOperands.isEmpty else {
-                throw ValidationError("Positional ASNs cannot be combined with --asns-from -.")
+                throw ValidationError("Positional ASNs cannot be combined with --stdin.")
             }
         } else if asnOperands.isEmpty {
-            throw ValidationError("Supply at least one positional ASN or use --asns-from -.")
+            throw ValidationError("Supply at least one positional ASN or use --stdin.")
         }
     }
 
@@ -90,10 +87,10 @@ package struct ASRoutesCommand: AsyncParsableCommand {
             queryTimeoutSeconds: queryTimeout
         )
 
-        // CHANGE: Only an explicit '-' reads stdin. Finish validating the whole input
+        // CHANGE: Read standard input only when requested. Finish validating the whole input
         // before the first lookup so a bad final line cannot produce a partial snapshot.
         let asns =
-            if asnsFrom == "-" {
+            if readFromStandardInput {
                 try ASNStandardInput.read(from: .standardInput)
             } else {
                 try ASNOperandParser.parse(asnOperands)

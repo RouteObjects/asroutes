@@ -43,22 +43,22 @@ struct ASRoutesCommandTests {
         #expect(command.connectTimeout == 2.5)
         #expect(command.queryTimeout == 7)
         #expect(command.asnOperands == ["AS701", "702"])
-        #expect(command.asnsFrom == nil)
+        #expect(!command.readFromStandardInput)
         #expect(command.addressFamily == .ipv4)
         #expect(command.outputFormat == .raw)
     }
 
     @Test("stdin selection is explicit and independent of family and output format")
     func parsesStandardInput() throws {
-        let defaultCommand = try ASRoutesCommand.parse(["--asns-from", "-"])
-        #expect(defaultCommand.asnsFrom == "-")
+        let defaultCommand = try ASRoutesCommand.parse(["--stdin"])
+        #expect(defaultCommand.readFromStandardInput)
         #expect(defaultCommand.asnOperands.isEmpty)
         #expect(defaultCommand.addressFamily == .ipv4)
         #expect(defaultCommand.outputFormat == .raw)
-        let explicitIPv4 = try ASRoutesCommand.parse(["-4", "--grouped", "--asns-from", "-"])
+        let explicitIPv4 = try ASRoutesCommand.parse(["-4", "--grouped", "--stdin"])
         #expect(explicitIPv4.addressFamily == .ipv4)
         #expect(explicitIPv4.outputFormat == .grouped)
-        let explicitIPv6 = try ASRoutesCommand.parse(["--asns-from", "-", "-6", "--json"])
+        let explicitIPv6 = try ASRoutesCommand.parse(["--stdin", "-6", "--json"])
         #expect(explicitIPv6.addressFamily == .ipv6)
         #expect(explicitIPv6.outputFormat == .json)
     }
@@ -66,8 +66,9 @@ struct ASRoutesCommandTests {
     @Test(
         "missing, unsupported, and mixed input sources are usage errors",
         arguments: [
-            [String](), ["--asns-from"], ["--asns-from", "asns.txt"],
-            ["AS701", "--asns-from", "-"], ["--asns-from", "-", "AS701"],
+            [String](), ["--stdin", "-"], ["--stdin", "asns.txt"], ["--stdin=-"],
+            ["AS701", "--stdin"], ["--stdin", "AS701"], ["--asns-from", "-"],
+            ["-s", "AS701"],
         ])
     func rejectsInvalidInputSource(_ arguments: [String]) {
         #expect(throws: (any Error).self) {
