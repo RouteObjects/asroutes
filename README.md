@@ -21,9 +21,10 @@ snapshot of routes currently visible in the global BGP table.
   executable
 - TCP access to an IRRd raw-Whois service (normally port 43)
 
-The [0.3.0 release notes](Documentation/ReleaseNotes/0.3.0.md) describe the
-library migration from 0.2.0. [Package.resolved](Package.resolved) records
-the exact dependency versions used by this checkout.
+The [0.4.0 release notes](Documentation/ReleaseNotes/0.4.0.md) describe ASN
+input from UNIX pipelines. For the earlier library migration from 0.2.0, see
+the [0.3.0 notes](Documentation/ReleaseNotes/0.3.0.md).
+[Package.resolved](Package.resolved) records the exact dependency versions.
 
 ## Install with Homebrew
 
@@ -92,7 +93,7 @@ response defaults.
 ### Read ASNs from standard input
 
 Use `--stdin` to read ASNs from standard input instead of passing them on the
-command line (available in this checkout, not in the 0.3.0 release). The flag
+command line (available since 0.4.0). The flag
 takes no value and cannot be combined with positional ASNs. To read a file,
 use shell redirection: `.build/release/asroutes --stdin < asns.txt`.
 
