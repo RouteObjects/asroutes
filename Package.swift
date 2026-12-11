@@ -23,7 +23,7 @@ let package = Package(
         // CHANGE: Accept patch releases without opting into a potentially breaking pre-1.0 minor release.
         .package(
             url: "https://github.com/RouteObjects/swift-irrd-client.git",
-            .upToNextMinor(from: "0.1.0")
+            .upToNextMinor(from: "0.2.0")
         ),
         .package(
             url: "https://github.com/RouteObjects/swift-cidr.git",
