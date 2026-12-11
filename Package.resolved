@@ -1,5 +1,5 @@
 {
-  "originHash" : "afe213ad5f1ed2df91a3d27fbcadde351b4fe7fc05ce97a13f3a7fd7e01f4adb",
+  "originHash" : "ea4842b945e56eecffaf5bfd454ebb9fb6d4538c880f61701440f3aabe92825a",
   "pins" : [
     {
       "identity" : "swift-argument-parser",
@@ -42,8 +42,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/RouteObjects/swift-irrd-client.git",
       "state" : {
-        "revision" : "af402d2561edd7c8dc1f51eaa7324a330f862f89",
-        "version" : "0.1.0"
+        "revision" : "2b754efc123498ce14ef62556818060249ef255d",
+        "version" : "0.2.0"
       }
     },
     {
